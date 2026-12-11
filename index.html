@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Stolen Necklace Problem — Interactive Solver</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-text">
+        <div class="eyebrow">Combinatorics &amp; Topology Playground</div>
+        <h1>The Stolen Necklace Problem</h1>
+        <p class="subtitle">
+          Divide an open necklace of <strong>n</strong> bead types fairly among <strong>k</strong> thieves using at most <code>n(k &minus; 1)</code> cuts.
+        </p>
+      </div>
+      <button id="toggle-theory-btn" class="btn btn-ghost" aria-expanded="false">
+        <span>How the Theorem Works</span>
+        <svg class="icon" viewBox="0 0 20 20" fill="currentColor" width="16" height="16">
+          <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+        </svg>
+      </button>
+    </header>
+
+    <section id="theory-panel" class="theory-panel hidden" aria-hidden="true">
+      <div class="theory-grid">
+        <div class="theory-card">
+          <h3>The Guarantee (Alon / Goldberg&ndash;West)</h3>
+          <p>
+            Suppose an open necklace has <strong>n</strong> distinct bead types, and the total number of beads of each type is divisible by <strong>k</strong>.
+            It is <em>always</em> possible to cut the necklace in at most <code>n(k &minus; 1)</code> places and distribute the resulting segments among <strong>k</strong> thieves so every thief gets the exact same count of every bead type.
+          </p>
+        </div>
+        <div class="theory-card">
+          <h3>Why <code>n(k &minus; 1)</code> Can Be Necessary</h3>
+          <p>
+            Imagine all beads of each color are grouped together: <code>AAA...BBB...CCC...</code>.
+            To give each of the <strong>k</strong> thieves a share of color A without mixing, you need at least <code>k &minus; 1</code> cuts inside the A block alone. Across <strong>n</strong> separate blocks, that forces <code>n(k &minus; 1)</code> cuts!
+          </p>
+        </div>
+        <div class="theory-card">
+          <h3>Topological Intuition (k = 2)</h3>
+          <p>
+            For 2 thieves, at most <strong>n</strong> cuts are needed. Place the necklace along a path in <em>n</em>-dimensional space (the moment curve) and apply the <strong>Borsuk&ndash;Ulam / Ham Sandwich Theorem</strong>: a single hyperplane bisects all <em>n</em> bead-type measures simultaneously, intersecting the curve in at most <strong>n</strong> points.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="controls-bar">
+      <div class="control-group">
+        <label class="control-label">Thieves (k)</label>
+        <div class="segmented" role="group" aria-label="Number of thieves">
+          <button class="seg-btn active" data-k="2">2 Thieves</button>
+          <button class="seg-btn" data-k="3">3 Thieves</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="num-colors-select">Bead Types (n)</label>
+        <select id="num-colors-select" class="select-input">
+          <option value="2">2 Types (A, B)</option>
+          <option value="3" selected>3 Types (A, B, C)</option>
+          <option value="4">4 Types (A–D)</option>
+          <option value="5">5 Types (A–E)</option>
+          <option value="6">6 Types (A–F)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label class="control-label">Presets</label>
+        <div class="btn-row">
+          <button id="preset-random-btn" class="btn btn-secondary">Random Fair</button>
+          <button id="preset-hardest-btn" class="btn btn-secondary" title="Grouped colors requiring the maximum n(k-1) cuts">Hardest Case</button>
+          <button id="preset-palindromic-btn" class="btn btn-secondary" title="Symmetric necklace solvable in 1 cut">Symmetric (1 Cut)</button>
+        </div>
+      </div>
+
+      <div class="control-group control-group-right">
+        <label class="control-label">Edit Necklace</label>
+        <div class="btn-row">
+          <button id="shuffle-btn" class="btn btn-secondary">Shuffle</button>
+          <button id="toggle-builder-btn" class="btn btn-secondary">Customize Beads</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="builder-panel" class="builder-panel hidden" aria-hidden="true">
+      <div class="builder-header">
+        <div>
+          <h3>Custom Necklace Builder</h3>
+          <p class="builder-hint">Add or remove sets of <span id="builder-k-label">2</span> beads per color so every color stays divisible by <span id="builder-k-label-2">2</span>, or click beads on the strand below to remove a group.</p>
+        </div>
+        <button id="clear-beads-btn" class="btn btn-ghost btn-sm">Reset to 1 Set Each</button>
+      </div>
+      <div id="builder-palette" class="builder-palette"></div>
+    </section>
+
+    <main class="stage-card">
+      <div class="stage-toolbar">
+        <div class="stage-instructions">
+          <span class="badge-pill">Interactive Mode</span>
+          <span>Click between any two beads to place or remove a cut. Click a segment&rsquo;s thief badge to reassign it.</span>
+        </div>
+        <div class="stage-actions">
+          <button id="clear-cuts-btn" class="btn btn-ghost btn-sm">Clear Cuts</button>
+          <button id="auto-assign-btn" class="btn btn-secondary btn-sm">Auto-Assign Segments</button>
+          <button id="solve-btn" class="btn btn-primary">
+            <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16">
+              <path fill-rule="evenodd" d="M10.868 2.884c-.321-.772-1.415-.772-1.736 0l-1.83 4.401-4.753.381c-.833.067-1.171 1.107-.536 1.651l3.62 3.102-1.106 4.637c-.194.813.691 1.456 1.405 1.02L10 15.591l4.069 2.485c.713.436 1.598-.207 1.404-1.02l-1.106-4.637 3.62-3.102c.635-.544.297-1.584-.536-1.65l-4.752-.382-1.831-4.401z" clip-rule="evenodd" />
+            </svg>
+            <span>Solve Optimal</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="necklace-viewport">
+        <div id="necklace-strand" class="necklace-strand" aria-label="Interactive necklace"></div>
+      </div>
+
+      <div id="status-banner" class="status-banner status-pending">
+        <div class="status-left">
+          <span id="status-dot" class="status-dot"></span>
+          <span id="status-message">Place cuts between beads or click <strong>Solve Optimal</strong> to see the minimum-cut fair split.</span>
+        </div>
+        <div class="status-metrics">
+          <div class="metric">
+            <span class="metric-label">Cuts Used</span>
+            <span id="metric-cuts" class="metric-value">0</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Theorem Bound</span>
+            <span id="metric-bound" class="metric-value">&le; 3</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Total Beads</span>
+            <span id="metric-beads" class="metric-value">0</span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <section class="loot-section">
+      <div class="loot-header">
+        <h2>Thief Loot Breakdown</h2>
+        <span id="target-summary" class="target-summary"></span>
+      </div>
+      <div id="thieves-grid" class="thieves-grid"></div>
+    </section>
+  </div>
+
+  <script src="solver.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
