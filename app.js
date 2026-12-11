@@ -7,6 +7,7 @@
   const state = {
     k: 2,
     numColors: 3,
+    targetTotalBeads: 12,
     beads: [],
     cuts: [], // sorted unique indices in [1, beads.length - 1]
     segmentThieves: [0], // length === cuts.length + 1
@@ -16,6 +17,8 @@
   // DOM Elements
   const segBtns = document.querySelectorAll('.seg-btn[data-k]');
   const numColorsSelect = document.getElementById('num-colors-select');
+  const totalBeadsInput = document.getElementById('total-beads-input');
+  const totalBeadsHint = document.getElementById('total-beads-hint');
   const presetRandomBtn = document.getElementById('preset-random-btn');
   const presetHardestBtn = document.getElementById('preset-hardest-btn');
   const presetPalindromicBtn = document.getElementById('preset-palindromic-btn');
@@ -73,12 +76,48 @@
     state.lastSolvedOptimal = false;
   }
 
+  function normalizeTotalBeads(rawValue) {
+    const minTotal = state.numColors * state.k;
+    const maxTotal = 60;
+    let val = parseInt(rawValue, 10);
+    if (Number.isNaN(val)) val = state.targetTotalBeads;
+    val = Math.max(minTotal, Math.min(maxTotal, val));
+    // Round to nearest multiple of k
+    val = Math.round(val / state.k) * state.k;
+    if (val < minTotal) val = minTotal;
+    if (val > maxTotal) val = Math.floor(maxTotal / state.k) * state.k;
+    return val;
+  }
+
+  function syncTotalBeadsControls() {
+    const minTotal = state.numColors * state.k;
+    totalBeadsInput.min = String(minTotal);
+    totalBeadsInput.step = String(state.k);
+    totalBeadsInput.value = String(state.targetTotalBeads);
+    totalBeadsHint.textContent = `min ${minTotal}, step ${state.k}`;
+  }
+
+  function distributeSetsAcrossColors(totalBeads, randomize) {
+    const totalSets = Math.floor(totalBeads / state.k);
+    const setsPerColor = new Array(state.numColors).fill(1);
+    const remainingSets = Math.max(0, totalSets - state.numColors);
+
+    for (let i = 0; i < remainingSets; i++) {
+      const c = randomize
+        ? Math.floor(Math.random() * state.numColors)
+        : (i % state.numColors);
+      setsPerColor[c]++;
+    }
+    return setsPerColor;
+  }
+
   function generateRandomNecklace() {
+    state.targetTotalBeads = normalizeTotalBeads(state.targetTotalBeads);
+    syncTotalBeadsControls();
+    const setsPerColor = distributeSetsAcrossColors(state.targetTotalBeads, true);
     const beads = [];
     for (let c = 0; c < state.numColors; c++) {
-      // 1 or 2 sets of k beads per color (keep total length comfortable <= 30)
-      const sets = state.numColors <= 4 ? (Math.random() < 0.6 ? 2 : 1) : 1;
-      for (let i = 0; i < sets * state.k; i++) {
+      for (let i = 0; i < setsPerColor[c] * state.k; i++) {
         beads.push(c);
       }
     }
@@ -88,10 +127,12 @@
   }
 
   function generateHardestNecklace() {
+    state.targetTotalBeads = normalizeTotalBeads(state.targetTotalBeads);
+    syncTotalBeadsControls();
+    const setsPerColor = distributeSetsAcrossColors(state.targetTotalBeads, false);
     const beads = [];
-    const sets = state.numColors <= 3 && state.k === 2 ? 2 : 1;
     for (let c = 0; c < state.numColors; c++) {
-      for (let i = 0; i < sets * state.k; i++) {
+      for (let i = 0; i < setsPerColor[c] * state.k; i++) {
         beads.push(c);
       }
     }
@@ -101,12 +142,12 @@
   }
 
   function generateSymmetricNecklace() {
-    // Construct a necklace where the first 1/k of each color is in the first block,
-    // repeated k times or mirrored so 1 cut works for k=2 (or k-1 cuts for general k).
+    state.targetTotalBeads = normalizeTotalBeads(state.targetTotalBeads);
+    syncTotalBeadsControls();
+    const setsPerColor = distributeSetsAcrossColors(state.targetTotalBeads, false);
     const chunk = [];
     for (let c = 0; c < state.numColors; c++) {
-      const perThief = state.numColors <= 3 ? 2 : 1;
-      for (let i = 0; i < perThief; i++) {
+      for (let i = 0; i < setsPerColor[c]; i++) {
         chunk.push(c);
       }
     }
@@ -175,6 +216,8 @@
     for (let i = 0; i < state.k; i++) {
       state.beads.push(color);
     }
+    state.targetTotalBeads = state.beads.length;
+    syncTotalBeadsControls();
     resetCuts();
     render();
   }
@@ -189,6 +232,8 @@
         removed++;
       }
     }
+    state.targetTotalBeads = state.beads.length;
+    syncTotalBeadsControls();
     resetCuts();
     render();
   }
@@ -224,7 +269,7 @@
       plusBtn.className = 'icon-btn';
       plusBtn.textContent = '+';
       plusBtn.title = `Add ${state.k} ${BEAD_LABELS[c]} beads`;
-      plusBtn.disabled = state.beads.length + state.k > 42;
+      plusBtn.disabled = state.beads.length + state.k > 60;
       plusBtn.addEventListener('click', () => addColorSet(c));
 
       item.append(bead, minusBtn, countSpan, plusBtn);
@@ -419,6 +464,18 @@
     generateRandomNecklace();
   });
 
+  totalBeadsInput.addEventListener('change', () => {
+    state.targetTotalBeads = normalizeTotalBeads(totalBeadsInput.value);
+    generateRandomNecklace();
+  });
+
+  totalBeadsInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      state.targetTotalBeads = normalizeTotalBeads(totalBeadsInput.value);
+      generateRandomNecklace();
+    }
+  });
+
   presetRandomBtn.addEventListener('click', generateRandomNecklace);
   presetHardestBtn.addEventListener('click', generateHardestNecklace);
   presetPalindromicBtn.addEventListener('click', generateSymmetricNecklace);
@@ -440,6 +497,8 @@
       for (let i = 0; i < state.k; i++) beads.push(c);
     }
     state.beads = beads;
+    state.targetTotalBeads = beads.length;
+    syncTotalBeadsControls();
     resetCuts();
     render();
   });
