@@ -1,0 +1,14 @@
+# Dependencies / test artifacts (if added later)
+node_modules/
+npm-debug.log*
+coverage/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+*.commiter
